@@ -1,0 +1,153 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BRAZAH SMART VOTE</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #f3f5fa;
+  color: #17233c;
+}
+
+header {
+  background: #101d3a;
+  color: white;
+  text-align: center;
+  padding: 35px 15px;
+}
+
+.logo {
+  color: #e5b83d;
+  font-size: 35px;
+  font-weight: bold;
+}
+
+header h1 {
+  margin: 10px 0;
+}
+
+header p {
+  color: #e5b83d;
+}
+
+.container {
+  max-width: 850px;
+  margin: 35px auto;
+  padding: 15px;
+  text-align: center;
+}
+
+.container h2 {
+  color: #101d3a;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 18px;
+  margin-top: 25px;
+}
+
+.card {
+  background: white;
+  padding: 25px 15px;
+  border-radius: 12px;
+  box-shadow: 0 3px 12px #00000012;
+}
+
+.card h3 {
+  color: #101d3a;
+}
+
+.card p {
+  color: #666;
+  min-height: 40px;
+}
+
+button {
+  background: #101d3a;
+  color: white;
+  border: none;
+  padding: 13px 22px;
+  border-radius: 7px;
+  cursor: pointer;
+  font-weight: bold;
+}
+
+button:hover {
+  background: #c99b27;
+}
+
+footer {
+  background: #101d3a;
+  color: white;
+  text-align: center;
+  padding: 22px;
+  margin-top: 45px;
+}
+
+footer strong {
+  color: #e5b83d;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div class="logo">♛ BRAZAH</div>
+  <h1>BRAZAH SMART VOTE</h1>
+  <p>Fair Voting. Trusted Results.</p>
+</header>
+
+<div class="container">
+
+  <h2>Welcome to Smart Vote</h2>
+  <p>A simple and secure school voting platform.</p>
+
+  <div class="cards">
+
+    <div class="card">
+      <h3>Super Admin</h3>
+      <p>Manage schools and school administrators.</p>
+      <button onclick="location.href='super-admin.html'">
+        Super Admin Login
+      </button>
+    </div>
+
+    <div class="card">
+      <h3>School Admin</h3>
+      <p>Manage elections, positions and candidates.</p>
+      <button onclick="location.href='school-admin.html'">
+        School Admin Login
+      </button>
+    </div>
+
+    <div class="card">
+      <h3>Student Voting</h3>
+      <p>Verify your identity and cast your vote.</p>
+      <button onclick="location.href='student-vote.html'">
+        Student Portal
+      </button>
+    </div>
+
+  </div>
+</div>
+
+<footer>
+  <strong>BRAZAH BRANDING</strong>
+  <p>Be Bold. Be You.</p>
+  <p>© 2026 BRAZAH SMART VOTE</p>
+</footer>
+
+</body>
+</html>
