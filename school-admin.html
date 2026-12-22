@@ -1,0 +1,280 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BRAZAH SMART VOTE | School Admin</title>
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial;background:#f2f4f8;color:#172033}
+header{background:#101d3a;color:white;text-align:center;padding:20px;border-bottom:4px solid #d4af37}
+header h1{color:#f2c94c;margin:0}
+.container{max-width:950px;margin:25px auto;padding:15px}
+.card{background:white;padding:20px;border-radius:12px;margin-bottom:20px;box-shadow:0 3px 12px #0001}
+h2{color:#101d3a}
+input,select{width:100%;padding:13px;margin:8px 0;border:1px solid #ccc;border-radius:7px;font-size:15px}
+button{padding:12px 18px;border:0;border-radius:7px;margin:5px 0;cursor:pointer;font-weight:bold}
+.primary{background:#101d3a;color:white}
+.gold{background:#d4af37;color:#101d3a}
+.danger{background:#b42318;color:white}
+.hidden{display:none}
+.election{border:1px solid #ddd;padding:14px;margin:12px 0;border-radius:8px}
+footer{text-align:center;padding:25px;color:#777}
+.message{font-weight:bold}
+</style>
+</head>
+
+<body>
+
+<header>
+<h1>♛ BRAZAH SMART VOTE</h1>
+<p>Fair Voting. Trusted Results.</p>
+<h3>SCHOOL ADMIN DASHBOARD</h3>
+</header>
+
+<div class="container">
+
+<div class="card" id="loginBox">
+<h2>School Admin Login</h2>
+<input id="email" type="email" placeholder="Email address">
+<input id="password" type="password" placeholder="Password">
+<button class="primary" id="loginBtn">Login</button>
+<p id="loginMessage" class="message"></p>
+</div>
+
+<div id="dashboard" class="hidden">
+
+<div class="card">
+<h2>Welcome, School Admin</h2>
+<h3 id="schoolName">Loading school...</h3>
+<p id="schoolCode"></p>
+<button class="danger" id="logoutBtn">Logout</button>
+</div>
+
+<div class="card">
+<h2>Create New Election</h2>
+
+<input id="electionName" placeholder="Election name">
+
+<label>Election opening date</label>
+<input id="startDate" type="date">
+
+<label>Election closing date</label>
+<input id="endDate" type="date">
+
+<button class="gold" id="createElectionBtn">Create Election</button>
+<p id="createMessage" class="message"></p>
+</div>
+
+<div class="card">
+<h2>My School Elections</h2>
+<button class="primary" id="refreshBtn">Refresh Elections</button>
+<div id="electionList">Loading elections...</div>
+</div>
+
+</div>
+</div>
+
+<footer>
+<strong>BRAZAH BRANDING</strong><br>
+Be Bold. Be You.
+</footer>
+
+<script type="module">
+import {initializeApp}
+from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
+
+import {
+ getAuth, signInWithEmailAndPassword,
+ onAuthStateChanged, signOut
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+
+import {
+ getFirestore, doc, getDoc, collection,
+ addDoc, getDocs, query, where, serverTimestamp
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+const firebaseConfig = {
+ apiKey: "AIzaSyBkp7QJoPuSVk94NcVIhxpOTFxcxpzv3M8",
+ authDomain: "brazah-smart-vote.firebaseapp.com",
+ projectId: "brazah-smart-vote",
+ storageBucket: "brazah-smart-vote.firebasestorage.app",
+ messagingSenderId: "752610776282",
+ appId: "1:752610776282:web:0d778c70cd702fda3ac1e3"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+let schoolId = null;
+let schoolProfile = null;
+
+const $ = id => document.getElementById(id);
+
+$("loginBtn").onclick = async () => {
+ const email = $("email").value.trim();
+ const password = $("password").value;
+
+ if(!email || !password){
+  $("loginMessage").textContent = "Enter your email and password.";
+  return;
+ }
+
+ $("loginMessage").textContent = "Signing in...";
+
+ try{
+  await signInWithEmailAndPassword(auth,email,password);
+ }catch(error){
+  $("loginMessage").textContent = error.message;
+ }
+};
+
+onAuthStateChanged(auth,async user=>{
+ $("dashboard").classList.add("hidden");
+ $("loginBox").classList.remove("hidden");
+
+ if(!user) return;
+
+ try{
+  const profileSnap = await getDoc(doc(db,"Users",user.uid));
+
+  if(!profileSnap.exists()){
+   await signOut(auth);
+   $("loginMessage").textContent = "Account profile not found.";
+   return;
+  }
+
+  const profile = profileSnap.data();
+
+  if(profile.role !== "schoolAdmin" ||
+     profile.active !== true ||
+     !profile.schoolId){
+   await signOut(auth);
+   $("loginMessage").textContent =
+    "Access denied. This is not an active School Admin account.";
+   return;
+  }
+
+  schoolId = profile.schoolId;
+
+  const schoolSnap = await getDoc(doc(db,"Schools",schoolId));
+
+  if(!schoolSnap.exists() || schoolSnap.data().status !== "active"){
+   await signOut(auth);
+   $("loginMessage").textContent =
+    "Your school is not active. Contact Super Admin.";
+   return;
+  }
+
+  schoolProfile = schoolSnap.data();
+
+  $("schoolName").textContent = schoolProfile.name || "My School";
+  $("schoolCode").textContent = "School Code: " + (schoolProfile.code || "");
+
+  $("loginBox").classList.add("hidden");
+  $("dashboard").classList.remove("hidden");
+
+  await loadElections();
+
+ }catch(error){
+  $("loginMessage").textContent = error.message;
+ }
+});
+
+$("logoutBtn").onclick = () => signOut(auth);
+
+$("createElectionBtn").onclick = async () => {
+ const name = $("electionName").value.trim();
+ const startDate = $("startDate").value;
+ const endDate = $("endDate").value;
+
+ if(!name || !startDate || !endDate){
+  $("createMessage").textContent = "Complete all election details.";
+  return;
+ }
+
+ if(endDate < startDate){
+  $("createMessage").textContent =
+   "Closing date cannot be earlier than opening date.";
+  return;
+ }
+
+ if(!schoolId){
+  $("createMessage").textContent = "School account not verified.";
+  return;
+ }
+
+ try{
+  await addDoc(collection(db,"Elections"),{
+   name,
+   schoolId,
+   startDate,
+   endDate,
+   status:"draft",
+   createdAt:serverTimestamp()
+  });
+
+  $("createMessage").textContent = "Election created successfully!";
+  $("electionName").value = "";
+  $("startDate").value = "";
+  $("endDate").value = "";
+
+  await loadElections();
+
+ }catch(error){
+  $("createMessage").textContent = error.message;
+ }
+};
+
+async function loadElections(){
+ $("electionList").textContent = "Loading elections...";
+
+ try{
+  const q = query(
+   collection(db,"Elections"),
+   where("schoolId","==",schoolId)
+  );
+
+  const snapshot = await getDocs(q);
+
+  if(snapshot.empty){
+   $("electionList").textContent = "No elections created yet.";
+   return;
+  }
+
+  $("electionList").innerHTML = "";
+
+  snapshot.forEach(item=>{
+   const e = item.data();
+
+   const div = document.createElement("div");
+   div.className = "election";
+
+   const title = document.createElement("h3");
+   title.textContent = e.name || "Unnamed Election";
+
+   const dates = document.createElement("p");
+   dates.textContent =
+    "Opens: " + (e.startDate || "") +
+    " | Closes: " + (e.endDate || "");
+
+   const status = document.createElement("p");
+   status.textContent = "Status: " + (e.status || "draft");
+
+   div.append(title,dates,status);
+   $("electionList").appendChild(div);
+  });
+
+ }catch(error){
+  $("electionList").textContent = error.message;
+ }
+}
+
+$("refreshBtn").onclick = loadElections;
+</script>
+
+</body>
+</html>
