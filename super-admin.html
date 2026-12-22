@@ -3,8 +3,8 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>BRAZAH SMART VOTE | Super Admin</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BRAZAH SMART VOTE | School Admin Registration</title>
 
 <style>
 *{box-sizing:border-box}
@@ -17,62 +17,42 @@ body{
 header{
  background:#101d3a;
  color:white;
- padding:20px;
  text-align:center;
+ padding:25px 15px;
  border-bottom:4px solid #d4af37;
 }
-header h1{margin:0;color:#f2c94c}
-header p{margin:8px 0 0}
-.container{
- max-width:1000px;
- margin:25px auto;
- padding:15px;
-}
+header h1{color:#f2c94c;margin:0}
+.container{max-width:500px;margin:35px auto;padding:15px}
 .card{
  background:white;
- padding:20px;
- margin-bottom:20px;
+ padding:25px;
  border-radius:12px;
- box-shadow:0 3px 12px #0001;
+ box-shadow:0 3px 15px #0001;
 }
 h2{color:#101d3a}
 input{
  width:100%;
- padding:13px;
- margin:8px 0;
+ padding:14px;
+ margin:9px 0;
  border:1px solid #ccc;
  border-radius:7px;
  font-size:15px;
 }
 button{
- padding:12px 17px;
+ width:100%;
+ padding:14px;
+ margin-top:12px;
  border:0;
  border-radius:7px;
- cursor:pointer;
+ background:#d4af37;
+ color:#101d3a;
  font-weight:bold;
- margin:5px 3px;
+ font-size:16px;
+ cursor:pointer;
 }
-.primary{background:#101d3a;color:white}
-.gold{background:#d4af37;color:#101d3a}
-.danger{background:#b42318;color:white}
-.success{background:#16834a;color:white}
+.message{font-weight:bold;margin-top:15px}
 .hidden{display:none}
-.message{margin:12px 0;font-weight:bold}
-.school{
- border:1px solid #ddd;
- padding:15px;
- margin:12px 0;
- border-radius:8px;
-}
-.status{font-weight:bold}
-footer{
- text-align:center;
- padding:25px;
- color:#777;
-}
-@media(max-width:600px){
- .container{padding:10px}
-}
+footer{text-align:center;color:#777;padding:25px}
 </style>
 </head>
 
@@ -81,43 +61,32 @@ footer{
 <header>
 <h1>♛ BRAZAH SMART VOTE</h1>
 <p>Fair Voting. Trusted Results.</p>
-<h3>SUPER ADMIN DASHBOARD</h3>
 </header>
 
 <div class="container">
-
-<div class="card" id="loginBox">
-<h2>Super Admin Login</h2>
-<input type="email" id="email" placeholder="Email address">
-<input type="password" id="password" placeholder="Password">
-<button class="primary" id="loginBtn">Login</button>
-<p class="message" id="loginMessage"></p>
-</div>
-
-<div id="dashboard" class="hidden">
-
 <div class="card">
-<h2>Welcome, Super Admin</h2>
-<p>Manage schools registered on BRAZAH SMART VOTE.</p>
-<button class="danger" id="logoutBtn">Logout</button>
+
+<h2>School Admin Registration</h2>
+<p id="schoolInfo">Checking your invitation...</p>
+
+<div id="registrationForm" class="hidden">
+
+<input id="name" placeholder="Your full name">
+
+<input id="email" type="email"
+placeholder="Invited email address" readonly>
+
+<input id="password" type="password"
+placeholder="Create your password">
+
+<input id="confirmPassword" type="password"
+placeholder="Confirm your password">
+
+<button id="registerBtn">Create My Account</button>
+
 </div>
 
-<div class="card">
-<h2>Register New School</h2>
-<input id="schoolName" placeholder="School Name">
-<input id="schoolCode" placeholder="Unique School Code">
-<input id="county" placeholder="County">
-<input id="schoolEmail" type="email" placeholder="School Email">
-<input id="schoolPhone" placeholder="School Phone">
-<button class="gold" id="registerBtn">Register School</button>
-<p class="message" id="registerMessage"></p>
-</div>
-
-<div class="card">
-<h2>Registered Schools</h2>
-<button class="primary" id="refreshBtn">Refresh Schools</button>
-<div id="schoolList">Loading schools...</div>
-</div>
+<p id="message" class="message"></p>
 
 </div>
 </div>
@@ -128,26 +97,21 @@ Be Bold. Be You.
 </footer>
 
 <script type="module">
-import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
+
+import {initializeApp}
+from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
 
 import {
  getAuth,
- signInWithEmailAndPassword,
- onAuthStateChanged,
- signOut
+ createUserWithEmailAndPassword
 } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
 
 import {
  getFirestore,
  doc,
  getDoc,
- collection,
- addDoc,
- getDocs,
- updateDoc,
- serverTimestamp,
- query,
- where
+ writeBatch,
+ serverTimestamp
 } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -165,167 +129,147 @@ const db = getFirestore(app);
 
 const $ = id => document.getElementById(id);
 
-let currentUser = null;
+const invitationId =
+ new URLSearchParams(window.location.search).get("invite");
 
-$("loginBtn").onclick = async () => {
- const email = $("email").value.trim();
- const password = $("password").value;
+let invitation = null;
+let submitting = false;
 
- if(!email || !password){
-  $("loginMessage").textContent = "Enter email and password.";
-  return;
- }
+async function checkInvitation(){
 
- $("loginMessage").textContent = "Signing in...";
-
- try{
-  await signInWithEmailAndPassword(auth,email,password);
- }catch(error){
-  $("loginMessage").textContent = error.message;
- }
-};
-
-onAuthStateChanged(auth, async user => {
- if(!user){
-  currentUser = null;
-  $("loginBox").classList.remove("hidden");
-  $("dashboard").classList.add("hidden");
+ if(!invitationId){
+  $("schoolInfo").textContent =
+   "Invalid invitation link. Contact your Super Admin.";
   return;
  }
 
  try{
-  const profile = await getDoc(doc(db,"Users",user.uid));
+  const ref = doc(db,"SchoolAdminInvitations",invitationId);
+  const snap = await getDoc(ref);
 
-  if(!profile.exists() ||
-     profile.data().role !== "superAdmin" ||
-     profile.data().active !== true){
-   await signOut(auth);
-   $("loginMessage").textContent =
-    "Access denied. Super Admin account is not active.";
+  if(!snap.exists()){
+   $("schoolInfo").textContent =
+    "Invitation not found or expired.";
    return;
   }
 
-  currentUser = user;
-  $("loginBox").classList.add("hidden");
-  $("dashboard").classList.remove("hidden");
-  await loadSchools();
+  invitation = snap.data();
 
- }catch(error){
-  $("loginMessage").textContent = error.message;
- }
-});
-
-$("logoutBtn").onclick = () => signOut(auth);
-
-$("registerBtn").onclick = async () => {
- const name = $("schoolName").value.trim();
- const code = $("schoolCode").value.trim().toUpperCase();
- const county = $("county").value.trim();
- const email = $("schoolEmail").value.trim();
- const phone = $("schoolPhone").value.trim();
-
- if(!name || !code || !county){
-  $("registerMessage").textContent =
-   "Enter school name, code and county.";
-  return;
- }
-
- try{
-  const existing = await getDocs(
-   query(collection(db,"Schools"),where("code","==",code))
-  );
-
-  if(!existing.empty){
-   $("registerMessage").textContent =
-    "This school code is already registered.";
+  if(invitation.status !== "pending"){
+   $("schoolInfo").textContent =
+    "This invitation has already been used or cancelled.";
    return;
   }
 
-  await addDoc(collection(db,"Schools"),{
-   name,
-   code,
-   county,
-   email,
-   phone,
-   status:"pending",
-   createdAt:serverTimestamp()
-  });
-
-  $("registerMessage").textContent =
-   "School registered successfully!";
-
-  ["schoolName","schoolCode","county",
-   "schoolEmail","schoolPhone"].forEach(id=>{
-    $(id).value="";
-   });
-
-  await loadSchools();
-
- }catch(error){
-  $("registerMessage").textContent = error.message;
- }
-};
-
-async function loadSchools(){
- $("schoolList").textContent = "Loading schools...";
-
- try{
-  const snapshot = await getDocs(collection(db,"Schools"));
-
-  if(snapshot.empty){
-   $("schoolList").textContent = "No schools registered yet.";
+  if(!invitation.email || !invitation.schoolId){
+   $("schoolInfo").textContent =
+    "Invalid invitation details.";
    return;
   }
 
-  $("schoolList").innerHTML = "";
+  $("schoolInfo").textContent =
+   "School: " + invitation.schoolName +
+   ". Create your administrator account below.";
 
-  snapshot.forEach(item=>{
-   const s = item.data();
+  $("email").value = invitation.email;
+  $("name").value = invitation.name || "";
 
-   const div = document.createElement("div");
-   div.className = "school";
-
-   const heading = document.createElement("h3");
-   heading.textContent = s.name || "Unnamed School";
-
-   const details = document.createElement("p");
-   details.textContent =
-    "Code: " + (s.code || "") +
-    " | County: " + (s.county || "");
-
-   const status = document.createElement("p");
-   status.className = "status";
-   status.textContent = "Status: " + (s.status || "pending");
-
-   const action = document.createElement("button");
-   const active = s.status === "active";
-
-   action.className = active ? "danger" : "success";
-   action.textContent = active ? "Suspend School" : "Activate School";
-
-   action.onclick = async () => {
-    const newStatus = active ? "suspended" : "active";
-
-    try{
-     await updateDoc(doc(db,"Schools",item.id),{
-      status:newStatus
-     });
-     await loadSchools();
-    }catch(error){
-     alert(error.message);
-    }
-   };
-
-   div.append(heading,details,status,action);
-   $("schoolList").appendChild(div);
-  });
+  $("registrationForm").classList.remove("hidden");
 
  }catch(error){
-  $("schoolList").textContent = error.message;
+  $("schoolInfo").textContent =
+   "Unable to verify invitation. Please try again later.";
+  console.error(error);
  }
 }
 
-$("refreshBtn").onclick = loadSchools;
+$("registerBtn").onclick = async () => {
+
+ if(submitting || !invitation) return;
+
+ const name = $("name").value.trim();
+ const password = $("password").value;
+ const confirm = $("confirmPassword").value;
+
+ if(!name || !password || !confirm){
+  $("message").textContent = "Complete all fields.";
+  return;
+ }
+
+ if(password.length < 8){
+  $("message").textContent =
+   "Password must contain at least 8 characters.";
+  return;
+ }
+
+ if(password !== confirm){
+  $("message").textContent =
+   "Passwords do not match.";
+  return;
+ }
+
+ submitting = true;
+ $("registerBtn").disabled = true;
+ $("message").textContent = "Creating your account...";
+
+ let credential = null;
+
+ try{
+
+  credential = await createUserWithEmailAndPassword(
+   auth,
+   invitation.email,
+   password
+  );
+
+  const user = credential.user;
+  const batch = writeBatch(db);
+
+  batch.set(doc(db,"Users",user.uid),{
+   name:name,
+   email:invitation.email,
+   role:"schoolAdmin",
+   active:true,
+   schoolId:invitation.schoolId,
+   createdAt:serverTimestamp()
+  });
+
+  batch.update(
+   doc(db,"SchoolAdminInvitations",invitationId),
+   {
+    status:"used",
+    usedBy:user.uid,
+    usedAt:serverTimestamp()
+   }
+  );
+
+  await batch.commit();
+
+  $("registrationForm").classList.add("hidden");
+
+  $("message").textContent =
+   "Registration successful! You can now log in to the School Admin Dashboard.";
+
+ }catch(error){
+
+  console.error(error);
+
+  if(credential && auth.currentUser){
+   $("message").textContent =
+    "Account created, but profile setup failed. Contact Super Admin before trying again.";
+  }else{
+   $("message").textContent =
+    "Registration failed: " + error.message;
+  }
+
+ }finally{
+  submitting = false;
+  $("registerBtn").disabled = false;
+ }
+};
+
+checkInvitation();
+
 </script>
 
 </body>
