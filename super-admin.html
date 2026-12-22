@@ -1,0 +1,277 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BRAZAH SMART VOTE | Super Admin</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;
+ font-family:Arial,sans-serif;
+ background:#f2f4f8;
+ color:#17233c;
+}
+header{
+ background:#101d3a;
+ color:white;
+ padding:20px;
+ text-align:center;
+}
+header h2{color:#e5b83d}
+.container{
+ max-width:900px;
+ margin:25px auto;
+ padding:15px;
+}
+.panel{
+ background:white;
+ padding:22px;
+ border-radius:12px;
+ margin-bottom:20px;
+ box-shadow:0 3px 12px #00000012;
+}
+input{
+ width:100%;
+ padding:13px;
+ margin:8px 0;
+ border:1px solid #ccc;
+ border-radius:6px;
+}
+button{
+ background:#101d3a;
+ color:white;
+ padding:12px 18px;
+ border:0;
+ border-radius:6px;
+ cursor:pointer;
+ font-weight:bold;
+}
+button:hover{background:#c99b27}
+.gold{color:#c99b27}
+.hidden{display:none}
+.school{
+ border:1px solid #ddd;
+ padding:15px;
+ margin:10px 0;
+ border-radius:8px;
+}
+#message{margin-top:12px;color:#b3261e}
+</style>
+</head>
+
+<body>
+
+<header>
+<h2>♛ BRAZAH SMART VOTE</h2>
+<h3>SUPER ADMIN DASHBOARD</h3>
+<p>Be Bold. Be You.</p>
+</header>
+
+<div class="container">
+
+<div class="panel" id="loginPanel">
+<h3>Super Admin Login</h3>
+
+<input id="email" type="email" placeholder="Super Admin Email">
+<input id="password" type="password" placeholder="Password">
+
+<button id="loginBtn">Login</button>
+<p id="message"></p>
+</div>
+
+<div id="dashboard" class="hidden">
+
+<div class="panel">
+<h3>Welcome, Super Admin</h3>
+<button id="logoutBtn">Logout</button>
+</div>
+
+<div class="panel">
+<h3>Register New School</h3>
+
+<input id="schoolName" placeholder="School Name">
+<input id="schoolCode" placeholder="School Code">
+<input id="county" placeholder="County">
+<input id="schoolEmail" type="email" placeholder="School Email">
+<input id="schoolPhone" placeholder="School Phone">
+
+<button id="registerBtn">Register School</button>
+<p id="registerMessage"></p>
+</div>
+
+<div class="panel">
+<h3>Registered Schools</h3>
+<div id="schoolsList">Loading schools...</div>
+</div>
+
+</div>
+</div>
+
+<script type="module">
+import { initializeApp }
+from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
+
+import {
+ getAuth,
+ signInWithEmailAndPassword,
+ signOut,
+ onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+
+import {
+ getFirestore,
+ collection,
+ addDoc,
+ getDocs,
+ query,
+ orderBy,
+ serverTimestamp
+} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+// BRAZAH EXISTING FIREBASE PROJECT
+const firebaseConfig = {
+ apiKey: "AIzaSyAoXaFwTMuaWLDFQU6vGbsa8-6kyhszcho",
+ authDomain: "brazah-school-voting-system-2.firebaseapp.com",
+ projectId: "brazah-school-voting-system-2",
+ storageBucket: "brazah-school-voting-system-2.firebasestorage.app",
+ messagingSenderId: "463323547257",
+ appId: "1:463323547257:web:1be3f5755a649dc173b6a8"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+const $ = id => document.getElementById(id);
+
+$("loginBtn").onclick = async () => {
+ $("message").textContent = "Signing in...";
+
+ try {
+  await signInWithEmailAndPassword(
+   auth,
+   $("email").value.trim(),
+   $("password").value
+  );
+ } catch(error) {
+  $("message").textContent = error.message;
+ }
+};
+
+onAuthStateChanged(auth, async user => {
+ if(!user){
+  $("loginPanel").classList.remove("hidden");
+  $("dashboard").classList.add("hidden");
+  return;
+ }
+
+ try {
+  const {doc,getDoc} = await import(
+   "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js"
+  );
+
+  const profile = await getDoc(doc(db,"Users",user.uid));
+
+  if(!profile.exists() ||
+     profile.data().role !== "superAdmin" ||
+     profile.data().active !== true) {
+    await signOut(auth);
+    $("message").textContent =
+     "Access denied. Super Admin account required.";
+    return;
+  }
+
+  $("loginPanel").classList.add("hidden");
+  $("dashboard").classList.remove("hidden");
+  await loadSchools();
+
+ } catch(error) {
+  $("message").textContent = error.message;
+ }
+});
+
+$("logoutBtn").onclick = () => signOut(auth);
+
+$("registerBtn").onclick = async () => {
+ const name = $("schoolName").value.trim();
+ const code = $("schoolCode").value.trim();
+ const county = $("county").value.trim();
+ const email = $("schoolEmail").value.trim();
+ const phone = $("schoolPhone").value.trim();
+
+ if(!name || !code || !county){
+  $("registerMessage").textContent =
+   "Enter school name, code and county.";
+  return;
+ }
+
+ try {
+  $("registerBtn").disabled = true;
+
+  await addDoc(collection(db,"Schools"),{
+   name,
+   code,
+   county,
+   email,
+   phone,
+   status:"pending",
+   createdAt:serverTimestamp()
+  });
+
+  $("registerMessage").textContent =
+   "School registered successfully.";
+
+  ["schoolName","schoolCode","county",
+   "schoolEmail","schoolPhone"].forEach(id => $(id).value="");
+
+  await loadSchools();
+
+ } catch(error) {
+  $("registerMessage").textContent = error.message;
+ } finally {
+  $("registerBtn").disabled = false;
+ }
+};
+
+async function loadSchools(){
+ $("schoolsList").textContent = "Loading...";
+
+ try {
+  const snapshot = await getDocs(collection(db,"Schools"));
+
+  if(snapshot.empty){
+   $("schoolsList").textContent = "No schools registered yet.";
+   return;
+  }
+
+  $("schoolsList").innerHTML = "";
+
+  snapshot.forEach(item => {
+   const school = item.data();
+   const div = document.createElement("div");
+   div.className = "school";
+
+   const title = document.createElement("strong");
+   title.textContent = school.name || "Unnamed school";
+
+   const details = document.createElement("p");
+   details.textContent =
+    "Code: " + (school.code || "") +
+    " | County: " + (school.county || "") +
+    " | Status: " + (school.status || "unknown");
+
+   div.append(title,details);
+   $("schoolsList").appendChild(div);
+  });
+
+ } catch(error) {
+  $("schoolsList").textContent = error.message;
+ }
+}
+</script>
+
+</body>
+</html>
